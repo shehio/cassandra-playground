@@ -48,19 +48,26 @@ curl -X POST http://localhost:8081/gossip
 curl -X POST http://localhost:8082/gossip
 curl -X POST http://localhost:8083/gossip
 
-# Wait for gossip to complete
-sleep 5
+root_hash() {
+    curl -s "http://localhost:$1/merkle/root" | sed -n 's/.*"root_hash":"\([^"]*\)".*/\1/p'
+}
 
-# Get Merkle tree root hashes from all nodes
-echo "Getting Merkle tree root hashes..."
-echo "Node 1 root hash:"
-curl http://localhost:8081/merkle/root
-
-echo "Node 2 root hash:"
-curl http://localhost:8082/merkle/root
-
-echo "Node 3 root hash:"
-curl http://localhost:8083/merkle/root
+# Wait until all nodes report the same Merkle tree root hash
+echo "Waiting for the Merkle tree root hashes to match..."
+consistent=0
+for _ in $(seq 1 60); do
+    root1=$(root_hash 8081)
+    root2=$(root_hash 8082)
+    root3=$(root_hash 8083)
+    if [ -n "$root1" ] && [ "$root1" = "$root2" ] && [ "$root2" = "$root3" ]; then
+        consistent=1
+        break
+    fi
+    sleep 1
+done
+echo "Node 1 root hash: $root1"
+echo "Node 2 root hash: $root2"
+echo "Node 3 root hash: $root3"
 
 # Get states from all nodes to verify consistency
 echo "Getting states from all nodes..."
@@ -71,4 +78,10 @@ echo "Node 2 state:"
 curl http://localhost:8082/state
 
 echo "Node 3 state:"
-curl http://localhost:8083/state 
+curl http://localhost:8083/state
+
+if [ "$consistent" -ne 1 ]; then
+    echo "Nodes did not converge to the same state"
+    exit 1
+fi
+echo "All nodes have the same state"

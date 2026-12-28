@@ -2,12 +2,12 @@
 
 [![Build](https://github.com/shehio/cassandra-playground/actions/workflows/build.yml/badge.svg)](https://github.com/shehio/cassandra-playground/actions/workflows/build.yml)
 
-A playground implementation of Cassandra-style anti-entropy repair for eventual consistency. Nodes gossip their state to peers and use Merkle trees for efficient state comparison and synchronization.
+A playground implementation of Cassandra-style anti-entropy repair for eventual consistency. Nodes gossip their full state and version maps to peers. On each key the higher version wins, and the greater value wins a tie. Each node also keeps a Merkle tree of its state and exposes the root hash, so you can check that nodes agree; sync itself does not use the tree.
 
 ## Features
 
 - Distributed state management
-- Merkle tree-based state comparison
+- Merkle root hash per node, for checking that nodes agree
 - HTTP-based node communication
 - Docker containerization support
 - Multi-node testing capabilities
@@ -62,7 +62,7 @@ This script will:
 3. Wait for the three nodes to be reachable
 4. Add test data
 5. Trigger gossip
-6. Verify state consistency
+6. Verify state consistency (exits non-zero if the root hashes still differ after 60 seconds)
 
 ## Docker Setup
 

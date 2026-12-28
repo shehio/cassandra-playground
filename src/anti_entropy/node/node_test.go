@@ -137,3 +137,34 @@ func TestMultipleKeys(t *testing.T) {
 		}
 	}
 } 
+
+func TestMergeTakesPeerVersion(t *testing.T) {
+	node := NewNode(1)
+	if !node.Merge("k", "x", 3) {
+		t.Fatal("Expected a newer peer version to be applied")
+	}
+	node.UpdateState("k", "new")
+
+	// The peer still has the old value, which must not undo the local write
+	if node.Merge("k", "x", 3) {
+		t.Error("Expected an older peer version to be ignored")
+	}
+	state, version := node.Snapshot()
+	if state["k"] != "new" || version["k"] != 4 {
+		t.Errorf("Expected k to be 'new' at version 4, got %s at %d", state["k"], version["k"])
+	}
+}
+
+func TestEqualVersionsConverge(t *testing.T) {
+	node1 := NewNode(1)
+	node2 := NewNode(2)
+	node1.UpdateState("k", "a")
+	node2.UpdateState("k", "b")
+
+	node1.Merge("k", "b", 1)
+	node2.Merge("k", "a", 1)
+
+	if node1.GetState()["k"] != "b" || node2.GetState()["k"] != "b" {
+		t.Errorf("Expected both nodes to keep 'b', got %s and %s", node1.GetState()["k"], node2.GetState()["k"])
+	}
+}
