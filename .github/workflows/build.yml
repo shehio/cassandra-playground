@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [ "main" ]
 
+# The token only ever needs to read this repository.
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,7 +18,7 @@ jobs:
     - uses: actions/checkout@v4
 
     - name: Set up Bazel
-      uses: bazelbuild/setup-bazelisk@v3
+      uses: bazelbuild/setup-bazelisk@b39c379c82683a5f25d34f0d062761f62693e0b2  # v3
 
     - name: Set up Go
       uses: actions/setup-go@v5
