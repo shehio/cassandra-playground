@@ -60,11 +60,46 @@ func (n *Node) GetVersion() map[string]int {
     return version
 }
 
+// Snapshot returns copies of the state and version maps taken together, so a
+// write can't land between the two and pair an old value with a new version.
+func (n *Node) Snapshot() (map[string]string, map[string]int) {
+    n.mu.Lock()
+    defer n.mu.Unlock()
+    state := make(map[string]string, len(n.state))
+    version := make(map[string]int, len(n.version))
+    for key, value := range n.state {
+        state[key] = value
+        version[key] = n.version[key]
+    }
+    return state, version
+}
+
 func (n *Node) UpdateState(key, value string) {
     n.mu.Lock()
     defer n.mu.Unlock()
     n.state[key] = value
     n.version[key]++
+}
+
+// Merge applies a peer's value and version if they win over the local ones,
+// and reports whether they did.
+func (n *Node) Merge(key, value string, version int) bool {
+    n.mu.Lock()
+    defer n.mu.Unlock()
+    return n.merge(key, value, version)
+}
+
+// merge is Merge for callers that already hold n.mu. The higher version wins;
+// on equal versions the greater value wins, as Cassandra does for equal
+// timestamps, so every node picks the same one.
+func (n *Node) merge(key, value string, version int) bool {
+    current := n.version[key]
+    if version < current || (version == current && value <= n.state[key]) {
+        return false
+    }
+    n.state[key] = value
+    n.version[key] = version
+    return true
 }
 
 func (n *Node) Gossip() {
@@ -96,18 +131,14 @@ func (n *Node) Gossip() {
 
     // Exchange states with peer
     for key, value := range peer.state {
-        if n.version[key] < peer.version[key] {
-            n.state[key] = value
-            n.version[key] = peer.version[key]
+        if n.merge(key, value, peer.version[key]) {
             fmt.Printf("Node %d updated key %s to value %s (version %d)\n", n.id, key, value, n.version[key])
         }
     }
 
     // Also let peer learn from our state
     for key, value := range n.state {
-        if peer.version[key] < n.version[key] {
-            peer.state[key] = value
-            peer.version[key] = n.version[key]
+        if peer.merge(key, value, n.version[key]) {
             fmt.Printf("Node %d updated key %s to value %s (version %d)\n", peer.id, key, value, peer.version[key])
         }
     }

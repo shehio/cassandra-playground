@@ -41,13 +41,3 @@ func NewParentNode(left, right *MerkleNode) *MerkleNode {
 		IsLeaf: false,
 	}
 }
-
-func (n *MerkleNode) GetSibling() *MerkleNode {
-	if n == nil {
-		return nil
-	}
-	if n == n.Left {
-		return n.Right
-	}
-	return n.Left
-} 

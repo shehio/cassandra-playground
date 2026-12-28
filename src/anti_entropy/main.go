@@ -160,27 +160,25 @@ func handleSync(w http.ResponseWriter, r *http.Request) {
 
 	// Update state based on received data
 	for key, value := range req.State {
-		if n.GetVersion()[key] < req.Version[key] {
-			n.UpdateState(key, value)
-		}
+		n.Merge(key, value, req.Version[key])
 	}
 
 	updateMerkleTree()
 
+	state, version := n.Snapshot()
 	response := struct {
 		State   map[string]string `json:"state"`
 		Version map[string]int    `json:"version"`
 	}{
-		State:   n.GetState(),
-		Version: n.GetVersion(),
+		State:   state,
+		Version: version,
 	}
 
 	json.NewEncoder(w).Encode(response)
 }
 
 func syncWithPeer(peer string) {
-	state := n.GetState()
-	version := n.GetVersion()
+	state, version := n.Snapshot()
 
 	reqBody := struct {
 		State   map[string]string `json:"state"`
@@ -220,9 +218,7 @@ func syncWithPeer(peer string) {
 
 	// Update our state based on response
 	for key, value := range response.State {
-		if n.GetVersion()[key] < response.Version[key] {
-			n.UpdateState(key, value)
-		}
+		n.Merge(key, value, response.Version[key])
 	}
 
 	updateMerkleTree()
